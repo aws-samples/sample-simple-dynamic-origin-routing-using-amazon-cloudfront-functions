@@ -232,23 +232,20 @@ npm ci && (cd demo-client ; npm ci)
 npx cdk bootstrap
 ```
 
-3. **Configure DNS settings** in [lib/consts.ts](./lib/consts.ts)
-```typescript
-export const DNS_PROPS = {
-    zoneName: "example.com",              // Replace with your hosted zone
-    hostedZoneId: "Z1D633PJN98FT9",       // Replace with your hosted zone ID
-    recordName: "api"                     // Subdomain for the API
-}
+3. **Verify the CDK stack** synths correctly (pass your DNS settings as context flags)
+```bash
+npx cdk synth \
+  -c zoneName=example.com \
+  -c hostedZoneId=Z1D633PJN98FT9 \
+  -c recordName=api
 ```
 
-4. **Verify the CDK stack** synths correctly
+4. **Deploy the infrastructure**
 ```bash
-npx cdk synth
-```
-
-5. **Deploy the infrastructure**
-```bash
-npx cdk deploy
+npx cdk deploy \
+  -c zoneName=example.com \
+  -c hostedZoneId=Z1D633PJN98FT9 \
+  -c recordName=api
 ```
 
 6. **Test session stickiness** using the deployed endpoints

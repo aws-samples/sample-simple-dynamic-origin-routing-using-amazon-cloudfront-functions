@@ -9,9 +9,14 @@ import { Logging } from './logging';
 import { Networking } from "./networking";
 import { Origin } from "./origin";
 
+export interface SimpleDynamicOriginRoutingStackProps extends cdk.StackProps {
+  zoneName: string;
+  hostedZoneId: string;
+  recordName: string;
+}
 
 export class SimpleDynamicOriginRoutingStack extends cdk.Stack {
-  constructor(scope: Construct, id: string, props?: cdk.StackProps) {
+  constructor(scope: Construct, id: string, props: SimpleDynamicOriginRoutingStackProps) {
     super(scope, id, props);
 
     // Common resources
@@ -22,7 +27,12 @@ export class SimpleDynamicOriginRoutingStack extends cdk.Stack {
     const origins = this.createOrigins(consts.ORIGIN.COUNT, networking, logging);
 
     // DNS
-    const dns = new DNS(this, 'DNS', { origins });
+    const dns = new DNS(this, 'DNS', {
+      origins,
+      zoneName: props.zoneName,
+      hostedZoneId: props.hostedZoneId,
+      recordName: props.recordName,
+    });
 
     // Demo - create bucket only
     const demoClient = new DemoClient(this, 'DEMO', { loggingBucket: logging.bucket });
