@@ -1,11 +1,5 @@
 import path = require("path")
 
-export const DNS = {
-    zoneName: "",
-    hostedZoneId: "",
-    recordName: ""
-}
-
 export const ORIGIN = {
     COUNT: 3,
     LAMBDA_CODE_PATH: path.join(__dirname, "./runtime/origin-lambda/")

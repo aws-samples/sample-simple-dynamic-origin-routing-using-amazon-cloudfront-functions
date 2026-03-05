@@ -3,6 +3,7 @@ import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
+import { execSync } from 'child_process';
 import { Construct } from 'constructs';
 import * as consts from './consts';
 
@@ -40,7 +41,7 @@ export class DemoClient extends Construct {
    * Call this after the CloudFront distribution is created
    */
   public deployApp(distribution: cloudfront.Distribution): s3deploy.BucketDeployment {
-    // Base deployment configuration
+    // Base deployment configuration — prefer local bundling, fall back to Docker
     const sources = [
       s3deploy.Source.asset(consts.DEMO_CLIENT.PATH, {
         bundling: {
@@ -53,6 +54,22 @@ export class DemoClient extends Construct {
             ].join(' && ')
           ],
           user: 'root',
+          local: {
+            tryBundle(outputDir: string): boolean {
+              try {
+                execSync('npm ci && npm run build', {
+                  cwd: consts.DEMO_CLIENT.PATH,
+                  stdio: 'inherit',
+                });
+                execSync(`cp -r "${consts.DEMO_CLIENT.PATH}/dist/." "${outputDir}/"`, {
+                  stdio: 'inherit',
+                });
+                return true;
+              } catch {
+                return false;
+              }
+            },
+          },
         },
       })
     ];
