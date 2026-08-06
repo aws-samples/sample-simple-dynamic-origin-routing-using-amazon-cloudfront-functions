@@ -42,7 +42,7 @@ DNS-based routing has fundamental constraints that limit real-time control:
 - **No per-request control** - Once DNS is cached, you lose control until cache expires
 
 **Technical Limitations:**
-- **Weighted routing** - Fixed percentage splits that can't adapt to real-time conditions. traffic split precentage can't be ensure, as the split is during DNS resoloving and not actual requests.
+- **Weighted routing** - Fixed percentage splits that can't adapt to real-time conditions. traffic split percentage can't be ensured, as the split happens during DNS resolution and not per actual request.
 - **Latency-based** - Routes to best latency origin based on AWS measurements, but can't consider business logic or user context
 - **Health checks** - Basic up/down status with limited failover logic
 - **Geolocation** - Broad geographic regions only, no fine-grained targeting
@@ -159,7 +159,13 @@ const targetOrigin = originMap[originId] || originMap['__default__'];
 ```
 
 **Advanced Approach - Dynamic KVS Mapping:**
+
+Requires [JavaScript runtime 2.0](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/functions-javascript-runtime-20.html) and works in viewer request functions only. The key value store is bound to the function by association, so `cf.kvs()` takes no arguments (one store per function):
 ```javascript
+// First lines of the function code
+import cf from 'cloudfront';
+const kvsHandle = cf.kvs();
+
 // Dynamic mapping using KVS (for runtime updates)
 const originId = request.headers['x-origin-id'] && request.headers['x-origin-id'].value;
 try {
@@ -248,7 +254,7 @@ npx cdk deploy \
   -c recordName=api
 ```
 
-6. **Test session stickiness** using the deployed endpoints
+5. **Test session stickiness** using the deployed endpoints
 
 ### Testing Session Stickiness
 
@@ -280,9 +286,18 @@ fetch('/api/data', {
 
 ### Server-Side Session Assignment
 ```javascript
+// JavaScript has no built-in string hash - bring your own deterministic hash
+const hashCode = (str) => {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0; // keep it in 32 bits
+  }
+  return Math.abs(hash);
+};
+
 // Assign users to origins based on user ID hash
 const assignOrigin = (userId) => {
-  return String(userId.hashCode() % numberOfOrigins);
+  return String(hashCode(userId) % numberOfOrigins);
 };
 
 // Include in all API calls for this user
@@ -719,12 +734,12 @@ cell-basic.example.com    300  IN  A  203.0.113.50  ; eu-central-1 (latency-base
 ## Security Considerations
 
 ### Production Header Security
-**⚠️ Important**: This demo uses simple, predictable headers for educational purposes. In production environments, use obfuscated header names and values to prevent origin unintended access:
+**⚠️ Important**: This demo uses simple, predictable headers for educational purposes. In production environments, use obfuscated header names and values to prevent unintended origin access:
 
 **Demo (Educational Only):**
 ```javascript
 // ❌ Avoid in production - too predictable
-const originId = request.headers['x-origin-id'] && request.headers['x-origin-id'].value; // '0', '1', '2', undefiend
+const originId = request.headers['x-origin-id'] && request.headers['x-origin-id'].value; // '0', '1', '2', undefined
 ```
 
 **Production (Recommended):**
@@ -769,7 +784,7 @@ const validateAndRoute = async (request) => {
 
 ## Benefits of Edge-Based Session Stickiness
 
-- **Performance**: No database lookups for session routing. KVS lookups are being used are very low-latency
+- **Performance**: No database lookups for session routing. KVS lookups are very low-latency
 - **Scalability**: Leverages CloudFront's global infrastructure  
 - **Simplicity**: Reduces backend complexity
 - **Reliability**: Built-in failover capabilities
